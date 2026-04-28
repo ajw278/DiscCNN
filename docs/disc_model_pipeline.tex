@@ -1,0 +1,531 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{parskip}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, backgrounds}
+
+% ──────────────────────────────────────────────────────────────────────────────
+\newcommand{\Msun}{M_\odot}
+\newcommand{\Mgas}{M_{\rm gas}}
+\newcommand{\Mdot}{\dot{M}}
+\newcommand{\Mdust}{M_{\rm dust}}
+\newcommand{\tnu}{t_\nu}
+\newcommand{\tacc}{t_{\rm acc}}
+\newcommand{\tauref}{\tau_{\rm rep,0}}
+\newcommand{\tausf}{\tau_{\rm SF}}
+\newcommand{\tauburst}{\tau_{\rm burst}}
+\newcommand{\DeltaM}{\Delta M}
+\newcommand{\fm}{f_M}
+\newcommand{\btheta}{\boldsymbol{\theta}}
+\newcommand{\bx}{\mathbf{x}}
+\newcommand{\bz}{\mathbf{z}}
+\newcommand{\R}{\mathbb{R}}
+% ──────────────────────────────────────────────────────────────────────────────
+
+\title{\textbf{Disc Population Models and Inference Pipeline}\\
+\large{Analytic Models, Surrogate Training, and Nested Sampling}}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+\tableofcontents
+\bigskip
+
+% ==============================================================================
+\section{Overview}
+% ==============================================================================
+
+This document describes a forward-model Bayesian inference framework for
+Herbig~Ae/Be protoplanetary disc populations.  Eight analytic disc-evolution
+models are parameterised by physically motivated population-level hyperparameters.
+Because each forward simulation requires $\mathcal{O}(10^3)$ individual discs, we
+replace direct likelihood evaluation with a trained surrogate: a convolutional
+neural network (CNN) with Feature-wise Linear Modulation (FiLM) conditioning that
+maps a parameter vector to a predicted population histogram.  Nested sampling
+then explores the posterior efficiently using the fast surrogate.
+
+The three-stage pipeline is:
+\begin{enumerate}
+    \item \textbf{Histogram generation} — uniform Sobol sweep over parameter
+    space, computing a 2D (log\,$\Mdot$, log\,$\Mgas$) histogram and mean disc
+    lifetime at each point.
+    \item \textbf{Surrogate training} — a FiLM CNN is trained to emulate the
+    histogram and lifetime outputs.
+    \item \textbf{Nested sampling} — MultiNest or dynesty samples the posterior
+    $P(\btheta\mid\mathcal{D})$ using the surrogate likelihood.
+\end{enumerate}
+
+% ==============================================================================
+\section{Disc Population Models}
+% ==============================================================================
+
+All models share four \emph{population hyperparameters}: the log-median initial
+gas mass $\log_{10}\langle\Mgas^{(0)}/\Msun\rangle$, its log-scatter
+$\sigma_{M,0}$~(dex), the log-median of the characteristic evolution timescale
+$\log_{10}\langle t_0/\mathrm{Myr}\rangle$, and its log-scatter $\sigma_{t,0}$~(dex).
+Individual disc masses and timescales are drawn from lognormal distributions
+parameterised by these quantities; ages are drawn uniformly on $[0,\,t_{\rm age\,max}]$.
+A dust depletion scatter $\sigma_\delta$~(dex) relates apparent dust mass to gas
+mass via
+\begin{equation}
+    \Mdust = \delta_{\rm dtg}\,\Mgas\,10^{-\delta},
+    \qquad \delta \sim \mathrm{Exp}(\sigma_\delta),
+\end{equation}
+where $\delta_{\rm dtg}=0.01$ is the assumed global dust-to-gas ratio.
+
+\subsection{Pure Viscous (model 1)}
+
+The viscous similarity solution satisfies
+\begin{equation}
+    \frac{dM}{dt} = -\frac{M}{2(\tnu + t)} - \dot{M}_{\rm wind},
+\end{equation}
+with exact solution
+\begin{equation}
+    M(t_1) = \frac{M(t_0)\sqrt{\tnu+t_0}
+              - \tfrac{2}{3}\dot{M}_{\rm wind}\bigl[(\tnu+t_1)^{3/2} - (\tnu+t_0)^{3/2}\bigr]}
+             {\sqrt{\tnu+t_1}},
+\end{equation}
+and stellar accretion rate $\Mdot_* = M / [2(\tnu+t)]$.  Additional free
+parameter: $\log_{10}(\dot{M}_{\rm wind}/\Msun\,\mathrm{yr}^{-1})$.
+
+\subsection{Pure MHD Wind-Driven (model 2)}
+
+For constant-$\alpha$ MHD ($\omega=0$),
+\begin{equation}
+    M(t) = M_0\,\exp\!\left[-\frac{t}{2\tacc}\right],
+\end{equation}
+with $\Mdot_* = M/[(1+\fm)\cdot 2\tacc]$ and $\Mdot_{\rm wind} = \fm\,\Mdot_*$.
+For $\omega>0$:
+\begin{equation}
+    M(t) = M_0\left[1 - \frac{\omega\,t}{2\tacc}\right]^{1/\omega}.
+\end{equation}
+Additional free parameters: $\log_{10}(\fm)$ and $\omega$.
+
+\subsection{Replenished Models (models 3--4)}
+
+Mass is injected by a non-homogeneous Poisson process (NHPP) with rate
+\begin{equation}
+    \lambda(t) = \frac{1}{\tauref}\exp\!\left(-\frac{t}{\tausf}\right),
+    \qquad
+    \Lambda(t) = \frac{\tausf}{\tauref}\left(1 - e^{-t/\tausf}\right).
+\end{equation}
+Packet masses follow a lognormal with median $\propto e^{-t/\tausf}$.  Between
+events the disc evolves analytically; at each event $\DeltaM$ is added to the
+main reservoir.  Four additional free parameters:
+$\log_{10}(\tauref/\mathrm{Myr})$,
+$\log_{10}(\tausf/\mathrm{Myr})$,
+$\log_{10}\langle\DeltaM/\Msun\rangle$, $\sigma_{\DeltaM}$.
+
+\subsection{Accreting Burst Models (models 5--6)}
+
+At each NHPP event all injected mass ($\eta_{\rm burst}=1$) is routed into a
+burst reservoir that drains exponentially:
+$\Mdot_{\rm burst} = M_{\rm burst}/\tauburst$.  For MHD discs an equivalent
+boost increment
+$\Delta B = (2\tacc/\tauburst)(\DeltaM/M_{\rm ref})$
+is applied to the effective drain rate without an explicit reservoir.
+Additional free parameter: $\log_{10}(\tauburst/\mathrm{Myr})$.
+
+\subsection{Burst-Only Models (models 7--8)}
+
+Stochastic bursts occur as before but no external mass is injected.  For viscous
+discs (model~7) a mass $\min(\DeltaM,\,M_{\rm main})$ is transferred from the
+main disc to the burst reservoir, conserving total gas mass.  For MHD discs
+(model~8) the boost increment is applied without adding $\DeltaM$ to the disc.
+
+\subsection{Parameter summary}
+
+\begin{table}[h]
+\centering
+\small
+\caption{Free parameters per model.  The five common parameters
+($\log_{10}\langle\Mgas^{(0)}\rangle$, $\sigma_{M,0}$,
+$\log_{10}\langle t_0\rangle$, $\sigma_{t_0}$, $\sigma_\delta$)
+are present in every model and not repeated.}
+\label{tab:params}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{llc}
+\toprule
+Model & Additional free parameters & Total \\
+\midrule
+1. Viscous & $\log_{10}\dot{M}_{\rm wind}$ & 6 \\
+2. MHD & $\log_{10}\fm$, $\omega$ & 7 \\
+3. Replenished viscous & $\log_{10}\dot{M}_{\rm wind}$, $\log_{10}\tauref$, $\log_{10}\tausf$, $\log_{10}\langle\DeltaM\rangle$, $\sigma_{\DeltaM}$ & 10 \\
+4. Replenished MHD & $\log_{10}\fm$, $\log_{10}\tauref$, $\log_{10}\tausf$, $\log_{10}\langle\DeltaM\rangle$, $\sigma_{\DeltaM}$ & 10 \\
+5. Viscous + accretion burst & As model~3 + $\log_{10}\tauburst$ & 11 \\
+6. MHD + accretion burst & As model~4 + $\log_{10}\tauburst$ & 11 \\
+7. Viscous bursting & As model~5 (no net injection) & 11 \\
+8. MHD bursting & As model~6 (no net injection) & 11 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Inference Pipeline}
+% ==============================================================================
+
+\subsection{Stage 1: Sobol histogram generation}
+
+The training dataset is produced by a uniform exploration of parameter space via
+a scrambled Sobol quasi-random sequence.  For each of the $N_{\rm Sobol}$
+parameter vectors $\btheta_i$, a population of $N_{\rm sim}$ discs is simulated
+and two outputs are computed:
+\begin{enumerate}
+    \item \textbf{2D histogram} $h_i \in \R^{n_{\Mdot} \times n_M}$ — counts in
+    $(\log_{10}\Mdot_*,\,\log_{10}\Mgas)$ bins, marginalised over all ages.
+    \item \textbf{Mean disc lifetime} $\bar{\tau}_i$ — fraction of objects with
+    $\log_{10}(\Mdot_*/\Msun\,\mathrm{yr}^{-1}) > -9.5$, multiplied by
+    $t_{\rm age\,max}$.
+\end{enumerate}
+Parameters are stored in a unit-hypercube coordinate $\bx \in [0,1]^d$, mapped
+to physical space via linear or $\log_{10}$ transforms.  Binary flat files are
+written incrementally and checkpointed every 512 points; on completion they are
+converted to memory-mapped \texttt{.npy} arrays for efficient training I/O.
+
+% ------------------------------------------------------------------------------
+\subsection{Stage 2: FiLM CNN surrogate training}
+% ------------------------------------------------------------------------------
+
+\subsubsection{Motivation and overview}
+
+The surrogate must learn a mapping
+\begin{equation}
+    f_\phi:\;\btheta \;\longmapsto\;
+    \bigl(\hat{p}_{ij}(\btheta),\;\hat{\bar{\tau}}(\btheta)\bigr),
+\end{equation}
+where $\hat{p}_{ij}$ is a normalised probability over the $n_{\Mdot}\times n_M$
+histogram bins and $\hat{\bar{\tau}}$ is the predicted mean disc lifetime.  The
+output is fundamentally a 2D spatial map, which motivates a convolutional
+decoder.  However, the input is a low-dimensional parameter vector, not a spatial
+feature map.  FiLM conditioning bridges this gap: a shared encoding of the
+parameter vector modulates the convolutional feature maps at every spatial scale,
+allowing the CNN to efficiently condition its spatial output on the input
+parameters.
+
+\subsubsection{Input normalisation}
+
+Before being passed to the network, every parameter vector $\btheta$ is
+standardised using statistics computed from the training data:
+\begin{equation}
+    \hat{x}_k = \frac{x_k - \mu_k}{\sigma_k},
+    \qquad k = 1,\ldots,d,
+\end{equation}
+where $x_k$ is the internal Sobol coordinate of the $k$-th parameter,
+$\mu_k$ and $\sigma_k$ are its mean and standard deviation over the training
+set.  This brings all inputs to approximately zero mean and unit variance,
+which stabilises gradient flow through the encoder.  The normalisation
+statistics are saved with the checkpoint and applied identically at inference
+time.
+
+\subsubsection{Shared encoder}
+
+The normalised vector $\hat{\bx} \in \R^d$ is mapped to a latent code
+$\bz \in \R^{d_h}$ by a two-layer MLP with hidden dimension $d_h$ (default
+512), GELU activations, and a final LayerNorm:
+\begin{align}
+    \mathbf{h}_1 &= \mathrm{GELU}(W_1\hat{\bx} + b_1), \quad W_1 \in \R^{d_h \times d}, \\
+    \mathbf{h}_2 &= \mathrm{GELU}(W_2\mathbf{h}_1 + b_2), \quad W_2 \in \R^{d_h \times d_h}, \\
+    \bz &= \mathrm{LayerNorm}(\mathbf{h}_2).
+\end{align}
+GELU (Gaussian Error Linear Unit) is used throughout because it provides smooth
+gradients everywhere, unlike ReLU which is zero and has zero gradient for
+negative inputs.  LayerNorm at the encoder output ensures the latent code is
+well-scaled before being split into the two separate heads.
+
+\subsubsection{FiLM context projection}
+
+A separate linear projection maps the latent code to a lower-dimensional
+\emph{context vector} $\mathbf{c} \in \R^{d_c}$ (default $d_c = 128$):
+\begin{equation}
+    \mathbf{c} = \mathrm{GELU}(W_c\,\bz + b_c), \quad W_c \in \R^{d_c \times d_h}.
+\end{equation}
+This context vector is shared across all FiLM blocks in the CNN decoder and
+carries the parameter-conditioning signal to every spatial resolution.  Using a
+separate, smaller context projection rather than passing $\bz$ directly to each
+block reduces the number of parameters and encourages the context to learn a
+compact representation of which disc physics are active.
+
+\subsubsection{CNN seed projection}
+
+The decoder begins at a spatial resolution of $4\times4$.  The latent code $\bz$
+is projected to a dense feature map of shape $(C_{\rm seed}, 4, 4)$ via a linear
+layer followed by a reshape:
+\begin{equation}
+    \mathbf{H}_0 = \mathrm{reshape}\bigl(W_s\,\bz + b_s\bigr)
+    \;\in\; \R^{C_{\rm seed} \times 4 \times 4},
+    \quad
+    C_{\rm seed} = C \cdot 2^{n_{\rm blocks} - 1},
+\end{equation}
+where $C$ is the base channel count (default 64) and $n_{\rm blocks} =
+\log_2(n_{\Mdot}/4)$ is the number of upsample blocks needed to reach the target
+spatial resolution.  For $n_{\Mdot} = 64$ bins, $n_{\rm blocks} = 4$ and
+$C_{\rm seed} = 8C = 512$.  This dense projection allows every spatial position
+in the initial feature map to depend on the full parameter vector from the outset.
+
+\subsubsection{FiLM-conditioned upsample blocks}
+
+The feature map is progressively upsampled from $4\times4$ to
+$n_{\Mdot}\times n_M$ through $n_{\rm blocks}$ \emph{FiLM blocks}.  Each block
+halves the channel count and doubles the spatial resolution.  For block $b$, with
+input $\mathbf{H}_b \in \R^{C_b \times H_b \times W_b}$ and output
+$\mathbf{H}_{b+1} \in \R^{C_{b+1} \times 2H_b \times 2W_b}$ where
+$C_{b+1} = C_b/2$, the computation is:
+
+\paragraph{Step 1 — Transposed convolution.}
+A transposed convolution (also called a fractionally-strided convolution)
+with kernel size $4\times4$, stride 2, and padding 1 doubles the spatial
+resolution:
+\begin{equation}
+    \tilde{\mathbf{H}} = \mathrm{ConvTranspose2d}(\mathbf{H}_b)
+    \;\in\;\R^{C_{b+1} \times 2H_b \times 2W_b}.
+\end{equation}
+Stride 2 means the input is padded with zeros between every pair of adjacent
+pixels before the convolution is applied, effectively inserting learned
+interpolation weights.
+
+\paragraph{Step 2 — Batch normalisation.}
+Batch normalisation is applied \emph{without} learnable affine parameters
+(i.e.\ with scale fixed to 1 and shift fixed to 0):
+\begin{equation}
+    \hat{H}_{c,i,j} = \frac{\tilde{H}_{c,i,j} - \mu_c}{\sqrt{\sigma^2_c + \epsilon}},
+\end{equation}
+where $\mu_c$ and $\sigma^2_c$ are the mean and variance of channel $c$ across
+the batch and spatial dimensions.  This normalises each feature map to zero mean
+and unit variance before FiLM modulation, which is essential: without it the FiLM
+shifts $\beta$ and scales $\gamma$ would need to compensate for the magnitude of
+the raw features, making conditioning much harder to learn.  The affine
+parameters are intentionally omitted here because FiLM provides them in a
+parameter-conditional way.
+
+\paragraph{Step 3 — GELU activation.}
+A non-linear activation is applied after normalisation:
+\begin{equation}
+    \breve{\mathbf{H}} = \mathrm{GELU}(\hat{\mathbf{H}}).
+\end{equation}
+
+\paragraph{Step 4 — FiLM modulation.}
+FiLM (Feature-wise Linear Modulation) modulates each feature map channel
+independently using scale ($\gamma$) and shift ($\beta$) vectors derived from
+the context:
+\begin{equation}
+    \begin{pmatrix}\boldsymbol{\gamma} \\ \boldsymbol{\beta}\end{pmatrix}
+    = W_{\rm FiLM}\,\mathbf{c} + b_{\rm FiLM},
+    \quad W_{\rm FiLM} \in \R^{2C_{b+1} \times d_c},
+\end{equation}
+\begin{equation}
+    \boxed{
+    \mathbf{H}_{b+1} = \bigl(1 + \boldsymbol{\gamma}\bigr)\odot\breve{\mathbf{H}}
+    + \boldsymbol{\beta}.
+    }
+\end{equation}
+Here $\odot$ denotes elementwise multiplication, with $\boldsymbol{\gamma}$ and
+$\boldsymbol{\beta}$ broadcast over the spatial dimensions $(H, W)$.  The $(1 +
+\gamma)$ form rather than plain $\gamma$ is a residual parameterisation: when
+$\gamma = 0$ and $\beta = 0$ (which the network can easily achieve with small
+initialisation) the block acts as identity modulation, passing the
+batch-normalised features through unchanged.  This makes training more stable
+early on and allows the conditioning signal to be gradually learned rather than
+immediately disrupting the feature maps.
+
+The key property of FiLM is that the same context vector $\mathbf{c}$ — derived
+from the parameter vector $\btheta$ — is used to compute the scale and shift at
+\emph{every} block, at every spatial resolution.  This means the CNN's feature
+maps at all scales are conditioned on the disc physics parameters, allowing the
+network to produce qualitatively different spatial patterns (e.g.\ a narrow
+high-mdot ridge versus a broad dispersed cloud) for different parameter values.
+
+\subsubsection{Spatial head and histogram output}
+
+After $n_{\rm blocks}$ FiLM blocks the feature map has shape
+$\R^{C/2 \times n_{\Mdot} \times n_M}$.  A $1\times1$ convolution collapses
+the channel dimension to a single logit map:
+\begin{equation}
+    \mathbf{L} = W_{\rm sp}\,\mathbf{H}_{n_{\rm blocks}}
+    \;\in\;\R^{1 \times n_{\Mdot} \times n_M}.
+\end{equation}
+The logits are then flattened to a vector and passed through a log-softmax to
+produce a normalised log-probability distribution over all $n_{\Mdot}\cdot n_M$
+bins:
+\begin{equation}
+    \log\hat{p}_{ij} = L_{ij} - \log\!\sum_{i'j'}\exp(L_{i'j'}).
+\end{equation}
+The log-softmax ensures the predicted distribution is a valid probability
+measure: $\sum_{ij}\hat{p}_{ij} = 1$ and $\hat{p}_{ij} > 0$ for all bins.
+Working in log-space throughout avoids numerical underflow for very small
+probabilities.
+
+\subsubsection{Lifetime regression head}
+
+The mean disc lifetime is predicted from the shared latent code $\bz$ by a
+separate two-layer MLP:
+\begin{equation}
+    \log\!\frac{\hat{\bar{\tau}}}{t_{\rm age\,max}}
+    = W_4\,\mathrm{GELU}(W_3\,\bz + b_3) + b_4,
+    \quad W_3 \in \R^{d_h/4 \times d_h}.
+\end{equation}
+The network predicts $\log(\hat{\bar{\tau}}/t_{\rm age\,max})$, the log of the
+lifetime expressed as a fraction of the simulation time range.  This quantity is
+naturally bounded above by zero (the lifetime cannot exceed $t_{\rm age\,max}$)
+and is well-behaved in log-space, which avoids the sharp gradient changes near
+zero that would occur if the raw lifetime were predicted directly.  At inference
+the predicted lifetime is recovered as
+$\hat{\bar{\tau}} = t_{\rm age\,max}\exp(\log\hat{\bar{\tau}}/t_{\rm age\,max})$.
+
+\subsubsection{Loss function}
+
+The total loss combines two terms:
+\begin{equation}
+    \mathcal{L} = \mathcal{L}_{\rm hist} + w_\tau\,\mathcal{L}_{\rm lifetime}.
+\end{equation}
+
+\paragraph{Dirichlet-Multinomial histogram loss.}
+The histogram counts $n_{ij}$ in each bin are modelled as samples from a
+Dirichlet-Multinomial distribution.  Given predicted log-probabilities
+$\log\hat{p}_{ij}$, the Dirichlet concentration parameters are
+\begin{equation}
+    \alpha_{ij} = \alpha_0\,\hat{p}_{ij},
+\end{equation}
+where $\alpha_0 > 0$ is a global concentration hyperparameter (default 200).
+Intuitively, $\alpha_0$ sets the sharpness of the effective prior over bin
+counts: a large $\alpha_0$ means the network must be confident — predictions
+that spread probability mass over many bins are penalised more heavily — while a
+small $\alpha_0$ tolerates broader, noisier predictions.  The Dirichlet-Multinomial
+negative log-likelihood for a single histogram with total count
+$N = \sum_{ij} n_{ij}$ is
+\begin{equation}
+    \mathcal{L}_{\rm hist} = -\frac{1}{B}\sum_{b=1}^{B}\left[
+        \ln\Gamma(\alpha_0)
+        - \ln\Gamma(N_b + \alpha_0)
+        + \sum_{ij}\bigl(\ln\Gamma(n_{ij,b} + \alpha_{ij,b})
+                        - \ln\Gamma(\alpha_{ij,b})\bigr)
+    \right],
+\end{equation}
+where $B$ is the batch size and $\Gamma$ is the Euler gamma function.  Compared
+to a plain cross-entropy loss, which treats each count as an independent
+observation, the Dirichlet-Multinomial loss accounts for the fact that the total
+number of objects $N$ varies across parameter points and that the histogram bins
+are draws from a shared distribution.  This makes it more robust to parameter
+regions where many discs have dispersed (small $N$) versus regions with dense
+populations (large $N$).
+
+\paragraph{Lifetime MSE loss.}
+The lifetime loss is mean-squared error in log-fraction space:
+\begin{equation}
+    \mathcal{L}_{\rm lifetime} = \frac{1}{B}\sum_{b=1}^{B}
+    \left(\log\frac{\hat{\bar{\tau}}_b}{t_{\rm age\,max}}
+    - \log\frac{\bar{\tau}_b}{t_{\rm age\,max}}\right)^2.
+\end{equation}
+Working in log-space gives equal weight to fractional errors across the full
+range of lifetimes.  The weight $w_\tau$ (default 1.0) controls the relative
+importance of lifetime accuracy versus histogram shape accuracy.
+
+\subsubsection{Optimisation}
+
+The model is trained with the Adam optimiser (learning rate $\eta=3\times10^{-4}$,
+weight decay $\lambda=10^{-4}$) and a cosine annealing learning rate schedule
+that decays $\eta$ to $\eta_{\rm min}=10^{-2}\eta$ over the full training run.
+Gradient norms are clipped to a maximum of 5.0 per step to prevent instability
+from large gradient updates.  The dataset is split 80\,\%/10\,\%/10\,\%
+(train/validation/test) with a fixed seed.  Early stopping with patience 20
+epochs monitors the validation loss and saves the best checkpoint to
+\texttt{best\_model.pt}; training continues until either patience is exhausted or
+the maximum epoch count is reached.  After training, the best checkpoint is
+reloaded and evaluated on the held-out test set, reporting KL divergence between
+the predicted and true histograms and mean absolute error in predicted lifetime.
+
+% ------------------------------------------------------------------------------
+\subsection{Stage 3: Nested sampling posterior}
+% ------------------------------------------------------------------------------
+
+\subsubsection{Likelihood}
+
+Let $\hat{p}_{ij}(\btheta)$ be the surrogate-predicted normalised 2D probability
+and $\hat{\bar{\tau}}(\btheta)$ the predicted mean lifetime.  The log-likelihood
+has two terms:
+
+\paragraph{Population histogram term.}
+For each observed source $k$ with measured $(\log_{10}\Mdot_k^{\rm obs},
+\log_{10}\Mdust_k^{\rm obs})$ and Gaussian uncertainties
+$(\sigma_{\Mdot,k}, \sigma_{\Mdust,k})$, pre-computed normalised weight vectors
+over the surrogate bins are defined as
+\begin{equation}
+    w_{\Mdot,k,i} \propto \exp\!\left[-\frac{(c_i^{\Mdot} - \log_{10}\Mdot_k^{\rm obs})^2}{2\sigma_{\Mdot,k}^2}\right],
+    \quad
+    w_{M,k,j} \propto \exp\!\left[-\frac{(c_j^M - \log_{10}\Mgas_{k}^{\rm obs})^2}{2\sigma_{M,k}^2}\right],
+\end{equation}
+where $c_i^{\Mdot}$ and $c_j^M$ are the bin centres.  These are computed once
+per likelihood call and avoid sharp interpolation artefacts.  The depletion
+kernel $K_{jl}$ encodes the conversion from gas mass (surrogate output) to
+observed dust mass:
+\begin{equation}
+    K_{jl} \propto
+    \begin{cases}
+      \exp\!\left[-\frac{c_j^M + \log_{10}\delta_{\rm dtg} - c_l^{\Mdust}}{\sigma_\delta}\right]
+      & \text{if } c_j^M + \log_{10}\delta_{\rm dtg} \ge c_l^{\Mdust}, \\
+      0 & \text{otherwise,}
+    \end{cases}
+\end{equation}
+representing a one-sided exponential distribution for the dust depletion.  For
+detected sources the likelihood contribution is
+\begin{equation}
+    p_k(\btheta) = \sum_{i,j,l}
+    w_{\Mdot,k,i}\;\hat{p}_{ij}(\btheta)\;K_{jl}\;w_{M,k,l}.
+\end{equation}
+For upper-limit sources the likelihood is the survival probability integrated
+over $\log_{10}\Mgas$ below the upper-limit threshold.
+
+\paragraph{Lifetime constraint.}
+The predicted lifetime is compared to the observational constraint via an
+asymmetric log-normal penalty.  The constraint is supplied either as explicit
+percentiles $(\tau_{16},\tau_{50},\tau_{84})$ or as a power-law posterior
+$\tau = \tau_0\,(M_*/M_0)^\alpha$ from an ArviZ/PyMC NetCDF trace.  In the
+latter case the constraint is evaluated at the median stellar mass from a
+Kroupa (2001) IMF integrated over the Herbig Ae/Be range
+$[1.5, 4.0]\,\Msun$ ($\approx 2.12\,\Msun$).
+
+The total log-likelihood is
+\begin{equation}
+    \ln\mathcal{L}(\btheta) = \sum_k \ln p_k(\btheta) + w_\tau\,\ln\mathcal{L}_\tau(\hat{\bar{\tau}}(\btheta)).
+\end{equation}
+
+\subsubsection{Prior and sampler}
+
+The prior is uniform in the internal-coordinate box used during Sobol training;
+bounds are read from the training NPZ metadata to ensure consistency.  Both
+\textsc{MultiNest} (400 live points, evidence tolerance 0.3) and \textsc{dynesty}
+(stopping criterion $\Delta\ln Z < 0.5$) are supported.  Posterior samples, log-likelihoods,
+and log-evidence are written to \texttt{posterior\_samples.npz}.
+
+% ==============================================================================
+\section{Running the Pipeline}
+% ==============================================================================
+
+Three bash scripts automate the full pipeline:
+
+\begin{enumerate}
+    \item \texttt{run\_histogram\_grid.sh} — parallel Sobol sweep.  Resumes
+    automatically from the last checkpoint if interrupted; skips models whose
+    final outputs already exist with matching parameters.
+    \item \texttt{run\_surrogate\_training.sh} — trains one FiLM CNN per model.
+    Skips models whose \texttt{best\_model.pt} matches the current configuration.
+    \item \texttt{run\_nested\_sampling.sh} — runs nested sampling for all models.
+\end{enumerate}
+
+A minimum end-to-end run for a single model:
+\begin{verbatim}
+./run_histogram_grid.sh --models viscous --n-sobol 4096 --nsim 20000
+./run_surrogate_training.sh --models viscous --epochs 200 --alpha0 200
+./run_nested_sampling.sh --models viscous \
+    --obs observed_sample.npz \
+    --tau16 3.83 --tau50 4.58 --tau84 5.56
+\end{verbatim}
+
+\end{document}

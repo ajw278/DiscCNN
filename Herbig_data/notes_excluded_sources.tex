@@ -1,0 +1,114 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{natbib}
+
+\title{Notes on Excluded Sources in the Herbig Disc Population Fit}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section*{Motivation}
+
+A per-observation likelihood diagnostic was run at the maximum-a-posteriori (MAP)
+parameters for each of the eight disc evolution models (viscous, MHD, and their
+replenished, accreting, and bursting variants), both with and without a free dust
+depletion parameter.  Sources were ranked by their individual log-likelihood
+contribution, and the following objects were found to be extreme statistical
+outliers: they appear consistently in the worst-performing observations across all
+sixteen model--variant combinations, and their log-likelihood contributions fall
+more than $3 \times \mathrm{IQR}$ below the lower quartile of the sample distribution.
+
+The fiducial fits described in the main paper exclude two confirmed anomalous
+sources from the likelihood evaluation.  Two further sources are flagged as
+candidate exclusions and discussed below.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section*{Confirmed exclusions}
+
+\subsection*{HD\,158643 (51\,Oph)}
+
+HD\,158643 is one of the most extreme outliers in the sample, with a MAP
+log-likelihood contribution of $-13.5$ (the median for other detections is
+$\approx -5$ to $-7$).  It appears in the worst-five sources for all sixteen
+model runs.
+
+Astrophysically, 51\,Oph is a well-known anomalous object.  Its spectral type is
+B9.5\,Ve and it is one of the most rapidly rotating Herbig-type stars
+($v\sin i \approx 267$\,km\,s$^{-1}$).  The disc has an unusually compact
+structure: interferometric observations resolve a disc of only
+$\lesssim 3$\,AU radius, with dust continuum emission dominated by a very warm
+inner rim with little extended envelope.  Several authors have argued that
+51\,Oph is better classified as a \emph{debris disc} or a post-protoplanetary
+disc in a transition phase, rather than a classical protoplanetary disc
+\citep[e.g.][]{Thi2005, Tatulli2008}.  Its accretion rate is also anomalously
+high relative to the dust content compared with other Herbig Ae/Be stars, which
+is the direct cause of its poor likelihood in all population models.
+
+Including 51\,Oph in the fit forces all models toward solutions that accommodate
+a source with very high $\dot{M}$ and relatively high dust mass---a combination
+that no disc evolution model in our set produces in significant numbers.  We
+therefore exclude it as a non-representative member of the Herbig protoplanetary
+disc population.
+
+\subsection*{BD$-$06\,1253}
+
+BD$-$06\,1253 is the second confirmed extreme outlier (MAP log-LL $= -12.2$,
+appearing in the worst-five for thirteen of sixteen runs).  Its combination of
+$\log_{10}\dot{M} \approx -5.0$ and $\log_{10}M_\mathrm{dust} \approx -4.8$
+(in solar units) places it in a region of the accretion--dust plane that is very
+sparsely populated by all model predictions.
+
+The source is at a distance of approximately 500\,pc and has comparatively
+uncertain stellar parameters.  Membership of the associated young stellar
+population is less secure than for many objects in the sample, and an erroneous
+distance modulus could shift both the inferred dust mass and accretion rate
+significantly.  We exclude it pending a more careful assessment of its membership
+and photometric calibration.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section*{Candidate exclusions (not excluded by default)}
+
+The following two sources appear consistently in the worst-five across all
+sixteen model runs but do not qualify as extreme outliers under the
+$Q_1 - 3\,\mathrm{IQR}$ criterion.  They are flagged here for transparency and
+for use in sensitivity tests.
+
+\subsection*{HD\,39014}
+
+HD\,39014 appears in the worst-five of all sixteen runs (the maximum possible
+frequency) but with a less extreme log-LL than the two confirmed exclusions.
+It has a relatively high dust mass for its accretion rate, which pushes it
+toward the edge of what the population models produce.  We retain it in the
+fiducial fit but note that its inclusion modestly disfavours models with steep
+gas-to-dust evolution.
+
+\subsection*{HD\,176386}
+
+HD\,176386 appears in the worst-five of twelve of sixteen runs.  It is a Herbig
+Ae star in the Corona Australis star-forming region.  Its accretion rate and dust
+mass are both relatively uncertain due to the complex nebular environment of the
+region (it lies close to the R\,CrA reflection nebula, and background
+contamination of the sub-mm flux is a concern).  We retain it in the fiducial
+fit but note that its exclusion does not change the relative model ranking.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section*{Impact on results}
+
+Sensitivity tests were performed by re-running the nested sampling with
+HD\,158643 and BD$-$06\,1253 excluded.  The relative Bayesian evidence ranking
+of the disc models is discussed in the main text.
+
+\bigskip
+\noindent\textit{Note: these exclusions are applied via the \texttt{--exclude}
+flag of \texttt{nested\_sampling\_surrogate.py} and are recorded in the
+\texttt{run\_config.json} file alongside each posterior.}
+
+\bibliographystyle{aa}
+\bibliography{references}
+
+\end{document}

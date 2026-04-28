@@ -1,0 +1,40 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Overview}{1}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Disc Population Models}{2}{section.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}Pure Viscous (model 1)}{2}{subsection.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}Pure MHD Wind-Driven (model 2)}{2}{subsection.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.3}Replenished Models (models 3--4)}{2}{subsection.2.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.4}Accreting Burst Models (models 5--6)}{2}{subsection.2.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.5}Burst-Only Models (models 7--8)}{3}{subsection.2.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.6}Parameter summary}{3}{subsection.2.6}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Free parameters per model. The five common parameters ($\log _{10}\langle M_{\rm  gas}^{(0)}\rangle $, $\sigma _{M,0}$, $\log _{10}\langle t_0\rangle $, $\sigma _{t_0}$, $\sigma _\delta $) are present in every model and not repeated.}}{3}{table.1}\protected@file@percent }
+\newlabel{tab:params}{{1}{3}{Free parameters per model. The five common parameters ($\log _{10}\langle \Mgas ^{(0)}\rangle $, $\sigma _{M,0}$, $\log _{10}\langle t_0\rangle $, $\sigma _{t_0}$, $\sigma _\delta $) are present in every model and not repeated}{table.1}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {3}Inference Pipeline}{3}{section.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Stage 1: Sobol histogram generation}{3}{subsection.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Stage 2: FiLM CNN surrogate training}{3}{subsection.3.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.2.1}Motivation and overview}{3}{subsubsection.3.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.2.2}Input normalisation}{4}{subsubsection.3.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.2.3}Shared encoder}{4}{subsubsection.3.2.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.2.4}FiLM context projection}{4}{subsubsection.3.2.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.2.5}CNN seed projection}{4}{subsubsection.3.2.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.2.6}FiLM-conditioned upsample blocks}{4}{subsubsection.3.2.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Step 1 — Transposed convolution.}{5}{section*.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Step 2 — Batch normalisation.}{5}{section*.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Step 3 — GELU activation.}{5}{section*.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Step 4 — FiLM modulation.}{5}{section*.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.2.7}Spatial head and histogram output}{5}{subsubsection.3.2.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.2.8}Lifetime regression head}{6}{subsubsection.3.2.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.2.9}Loss function}{6}{subsubsection.3.2.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Dirichlet-Multinomial histogram loss.}{6}{section*.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Lifetime MSE loss.}{6}{section*.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.2.10}Optimisation}{7}{subsubsection.3.2.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}Stage 3: Nested sampling posterior}{7}{subsection.3.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.3.1}Likelihood}{7}{subsubsection.3.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Population histogram term.}{7}{section*.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Lifetime constraint.}{7}{section*.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.3.2}Prior and sampler}{8}{subsubsection.3.3.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}Running the Pipeline}{8}{section.4}\protected@file@percent }
+\gdef \@abspage@last{8}

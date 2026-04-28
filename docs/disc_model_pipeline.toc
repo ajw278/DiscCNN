@@ -1,0 +1,33 @@
+\contentsline {section}{\numberline {1}Overview}{1}{section.1}%
+\contentsline {section}{\numberline {2}Disc Population Models}{2}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Pure Viscous (model 1)}{2}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Pure MHD Wind-Driven (model 2)}{2}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Replenished Models (models 3--4)}{2}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Accreting Burst Models (models 5--6)}{2}{subsection.2.4}%
+\contentsline {subsection}{\numberline {2.5}Burst-Only Models (models 7--8)}{3}{subsection.2.5}%
+\contentsline {subsection}{\numberline {2.6}Parameter summary}{3}{subsection.2.6}%
+\contentsline {section}{\numberline {3}Inference Pipeline}{3}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Stage 1: Sobol histogram generation}{3}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Stage 2: FiLM CNN surrogate training}{3}{subsection.3.2}%
+\contentsline {subsubsection}{\numberline {3.2.1}Motivation and overview}{3}{subsubsection.3.2.1}%
+\contentsline {subsubsection}{\numberline {3.2.2}Input normalisation}{4}{subsubsection.3.2.2}%
+\contentsline {subsubsection}{\numberline {3.2.3}Shared encoder}{4}{subsubsection.3.2.3}%
+\contentsline {subsubsection}{\numberline {3.2.4}FiLM context projection}{4}{subsubsection.3.2.4}%
+\contentsline {subsubsection}{\numberline {3.2.5}CNN seed projection}{4}{subsubsection.3.2.5}%
+\contentsline {subsubsection}{\numberline {3.2.6}FiLM-conditioned upsample blocks}{4}{subsubsection.3.2.6}%
+\contentsline {paragraph}{Step 1 — Transposed convolution.}{5}{section*.2}%
+\contentsline {paragraph}{Step 2 — Batch normalisation.}{5}{section*.3}%
+\contentsline {paragraph}{Step 3 — GELU activation.}{5}{section*.4}%
+\contentsline {paragraph}{Step 4 — FiLM modulation.}{5}{section*.5}%
+\contentsline {subsubsection}{\numberline {3.2.7}Spatial head and histogram output}{5}{subsubsection.3.2.7}%
+\contentsline {subsubsection}{\numberline {3.2.8}Lifetime regression head}{6}{subsubsection.3.2.8}%
+\contentsline {subsubsection}{\numberline {3.2.9}Loss function}{6}{subsubsection.3.2.9}%
+\contentsline {paragraph}{Dirichlet-Multinomial histogram loss.}{6}{section*.6}%
+\contentsline {paragraph}{Lifetime MSE loss.}{6}{section*.7}%
+\contentsline {subsubsection}{\numberline {3.2.10}Optimisation}{7}{subsubsection.3.2.10}%
+\contentsline {subsection}{\numberline {3.3}Stage 3: Nested sampling posterior}{7}{subsection.3.3}%
+\contentsline {subsubsection}{\numberline {3.3.1}Likelihood}{7}{subsubsection.3.3.1}%
+\contentsline {paragraph}{Population histogram term.}{7}{section*.8}%
+\contentsline {paragraph}{Lifetime constraint.}{7}{section*.9}%
+\contentsline {subsubsection}{\numberline {3.3.2}Prior and sampler}{8}{subsubsection.3.3.2}%
+\contentsline {section}{\numberline {4}Running the Pipeline}{8}{section.4}%
