@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-from __future__ import annotations
-
 """Save 2D population histograms (mdot × mass) and mean disc lifetimes from Sobol sweep.
 
 This script performs a uniform Sobol-based parameter-space exploration and saves two
@@ -31,7 +29,7 @@ import math
 import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Callable, Literal
+from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 from scipy.stats import qmc
@@ -53,7 +51,7 @@ from disc_population_models_revised import (
     PopulationSimulator,
 )
 
-Transform = Literal["lin", "log10"]
+Transform = str  # one of "lin" or "log10"
 
 # =============================================================================
 # Parameter specifications (reused from find_sobol_analytic_models_lifetime_nc_revised.py)
@@ -79,13 +77,13 @@ class ParamSpec:
             return float(x)
         return float(10.0 ** x)
 
-    def bounds_internal(self) -> tuple[float, float]:
+    def bounds_internal(self) -> Tuple[float, float]:
         if self.transform == "lin":
             return float(self.lo), float(self.hi)
         return float(np.log10(self.lo)), float(np.log10(self.hi))
 
 
-MODEL_ALIASES: dict[str, str] = {
+MODEL_ALIASES: Dict[str, str] = {
     "1": "viscous",
     "2": "mhd",
     "3": "viscous_replenished",
@@ -115,7 +113,7 @@ def canonical_model_name(model: str) -> str:
     return MODEL_ALIASES[key]
 
 
-def param_specs_for_model(model: str, lifetime_myr: float) -> list[ParamSpec]:
+def param_specs_for_model(model: str, lifetime_myr: float) -> List[ParamSpec]:
     lifetime_hi = max(float(lifetime_myr), 0.05)
     time_hi = max(2.0 * lifetime_hi, 10.0)
 
@@ -202,14 +200,14 @@ class HistogramSpec:
     age_max: float                      # simulation time range in Myr (for lifetime calc)
     lifetime_threshold_log10: float = -9.5  # log10(Msun/yr) threshold for disc lifetime
 
-    def bin_edges(self) -> dict[str, np.ndarray]:
+    def bin_edges(self) -> Dict[str, np.ndarray]:
         """Return dictionary of bin edges for each dimension."""
         return {
             "mdot": np.linspace(self.mdot_min, self.mdot_max, self.mdot_nbins + 1),
             "mass": np.linspace(self.mass_min, self.mass_max, self.mass_nbins + 1),
         }
 
-    def histogram_shape(self) -> tuple[int, ...]:
+    def histogram_shape(self) -> Tuple[int, ...]:
         """Return shape of histogram array: (mdot_nbins, mass_nbins)"""
         return (self.mdot_nbins, self.mass_nbins)
 
@@ -218,7 +216,7 @@ def build_2d_histogram_and_lifetime(
     gas_masses: np.ndarray,
     mdots: np.ndarray,
     spec: HistogramSpec,
-) -> tuple[np.ndarray, float]:
+) -> Tuple[np.ndarray, float]:
     """Build a 2D (mdot × mass) histogram and compute mean disc lifetime.
 
     The age axis is marginalised out: all simulated objects (drawn at uniform
@@ -275,14 +273,14 @@ def build_2d_histogram_and_lifetime(
 # =============================================================================
 
 
-def _params_from_internal(x: np.ndarray, specs: list[ParamSpec]) -> dict[str, float]:
+def _params_from_internal(x: np.ndarray, specs: List[ParamSpec]) -> Dict[str, float]:
     x = np.asarray(x, float)
     return {sp.name: sp.from_internal(float(xi)) for xi, sp in zip(x, specs)}
 
 
 def _simulator_from_params(
-    model: str, params: dict[str, float], n_sim: int, seed: int, lifetime_myr: float
-) -> tuple[PopulationSimulator, dict]:
+    model: str, params: Dict[str, float], n_sim: int, seed: int, lifetime_myr: float
+) -> Tuple[PopulationSimulator, dict]:
     """Create simulator and kwargs for a given parameter set."""
     hyper = PopulationHyperParams(
         n_objects=int(n_sim),
@@ -429,7 +427,7 @@ def _default_run_name(model: str) -> str:
     return f"histograms_{model}"
 
 
-def _read_checkpoint(ckpt_path: Path) -> dict | None:
+def _read_checkpoint(ckpt_path: Path) -> Optional[dict]:
     """Read checkpoint metadata and parameter arrays (NOT histograms).
 
     The checkpoint NPZ stores only meta, X, and theta — the small arrays.
@@ -637,51 +635,51 @@ def main() -> None:
     # ── Simulate remaining points, appending slice bytes ─────────────────
     if n_have < desired_n_sobol:
         open_mode = "ab" if n_have > 0 else "wb"
-        with (open(counts_2d_bin, open_mode) as c2d_f,
-              open(lifetime_bin,  open_mode) as lt_f):
-            iterator = range(n_have, desired_n_sobol)
-            if tqdm is not None:
-                iterator = tqdm(iterator, desc="Sobol sweep", unit="pt",
-                                initial=n_have, total=desired_n_sobol)
+        with open(counts_2d_bin, open_mode) as c2d_f:
+            with open(lifetime_bin,  open_mode) as lt_f:
+                iterator = range(n_have, desired_n_sobol)
+                if tqdm is not None:
+                    iterator = tqdm(iterator, desc="Sobol sweep", unit="pt",
+                                    initial=n_have, total=desired_n_sobol)
 
-            for i in iterator:
-                params = _params_from_internal(X[i], specs)
-                try:
-                    sim, kwargs = _simulator_from_params(
-                        model, params, n_sim=int(args.Nsim),
-                        seed=int(args.seed) + i, lifetime_myr=float(args.lifetime),
-                    )
-                    result = sim.simulate(**kwargs)
-                    counts_2d, mean_lt = build_2d_histogram_and_lifetime(
-                        result.gas_mass_msun,
-                        result.mdot_star_msun_per_yr,
-                        hist_spec,
-                    )
-                except Exception as e:
-                    print(f"[sobol] Warning: simulation failed at point {i}: {e}")
-                    counts_2d = np.zeros(hist_spec.histogram_shape(), dtype=np.float32)
-                    mean_lt   = 0.0
+                for i in iterator:
+                    params = _params_from_internal(X[i], specs)
+                    try:
+                        sim, kwargs = _simulator_from_params(
+                            model, params, n_sim=int(args.Nsim),
+                            seed=int(args.seed) + i, lifetime_myr=float(args.lifetime),
+                        )
+                        result = sim.simulate(**kwargs)
+                        counts_2d, mean_lt = build_2d_histogram_and_lifetime(
+                            result.gas_mass_msun,
+                            result.mdot_star_msun_per_yr,
+                            hist_spec,
+                        )
+                    except Exception as e:
+                        print(f"[sobol] Warning: simulation failed at point {i}: {e}")
+                        counts_2d = np.zeros(hist_spec.histogram_shape(), dtype=np.float32)
+                        mean_lt   = 0.0
 
-                # Optional spatial pooling of the 2D histogram
-                if f > 1:
-                    m, ms = counts_2d.shape
-                    counts_2d = (
-                        counts_2d.reshape(m // f, f, ms // f, f)
-                        .sum(axis=(1, 3))
-                    )
+                    # Optional spatial pooling of the 2D histogram
+                    if f > 1:
+                        m, ms = counts_2d.shape
+                        counts_2d = (
+                            counts_2d.reshape(m // f, f, ms // f, f)
+                            .sum(axis=(1, 3))
+                        )
 
-                c2d_f.write(counts_2d.astype(np.float32).tobytes())
-                lt_f.write(np.float32(mean_lt).tobytes())
+                    c2d_f.write(counts_2d.astype(np.float32).tobytes())
+                    lt_f.write(np.float32(mean_lt).tobytes())
 
-                if (i + 1) % int(args.checkpoint_every) == 0:
-                    c2d_f.flush()
-                    lt_f.flush()
-                    theta_ckpt = np.stack([
-                        [sp.from_internal(float(xi)) for xi, sp in zip(row, specs)]
-                        for row in X[:i + 1]
-                    ], axis=0)
-                    _save_checkpoint(ckpt_path, _meta_dict(i + 1),
-                                     X[:i + 1], theta_ckpt)
+                    if (i + 1) % int(args.checkpoint_every) == 0:
+                        c2d_f.flush()
+                        lt_f.flush()
+                        theta_ckpt = np.stack([
+                            [sp.from_internal(float(xi)) for xi, sp in zip(row, specs)]
+                            for row in X[:i + 1]
+                        ], axis=0)
+                        _save_checkpoint(ckpt_path, _meta_dict(i + 1),
+                                         X[:i + 1], theta_ckpt)
 
     # ── Save final .npy files and metadata NPZ ────────────────────────────
     if cache_path is not None:

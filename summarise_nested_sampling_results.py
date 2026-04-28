@@ -34,12 +34,11 @@ Optional
 --models M [M ...] Restrict to these model names (default: all found)
 """
 
-from __future__ import annotations
-
 import argparse
 import json
 import math
 from pathlib import Path
+from typing import Dict, List, Optional, Set, Tuple
 
 import numpy as np
 
@@ -60,7 +59,7 @@ def _model_sort_key(name: str) -> int:
         return len(MODEL_ORDER)
 
 
-def load_run(npz_path: Path) -> dict | None:
+def load_run(npz_path: Path) -> Optional[dict]:
     """Load posterior_samples.npz and adjacent run_config.json."""
     cfg_path = npz_path.parent / "run_config.json"
     if not npz_path.exists():
@@ -98,7 +97,7 @@ def load_run(npz_path: Path) -> dict | None:
 
 
 def discover_runs(dep_dir: Path, nodep_dir: Path,
-                  model_filter: list[str] | None) -> list[dict]:
+                  model_filter: Optional[List[str]]) -> List[dict]:
     """Return list of run dicts sorted by model order then dep/nodep."""
     runs = []
     for directory, nodep_flag in [(dep_dir, False), (nodep_dir, True)]:
@@ -126,7 +125,7 @@ def discover_runs(dep_dir: Path, nodep_dir: Path,
 
 # ── statistics ───────────────────────────────────────────────────────────────
 
-def param_stats(run: dict) -> list[dict]:
+def param_stats(run: dict) -> List[dict]:
     """Return per-parameter statistics for one run."""
     samples = run["samples"]
     lo      = run["lo_int"]
@@ -150,9 +149,9 @@ def param_stats(run: dict) -> list[dict]:
     return stats
 
 
-def _delta_logz(runs: list[dict]) -> dict[tuple[str, bool], float]:
+def _delta_logz(runs: List[dict]) -> Dict[Tuple[str, bool], float]:
     """ΔlogZ relative to the best model within each depletion class."""
-    best: dict[bool, float] = {}
+    best: Dict[bool, float] = {}
     for r in runs:
         cls = r["no_depletion"]
         if cls not in best or r["logz"] > best[cls]:
@@ -190,10 +189,10 @@ def _dep_label(no_dep: bool) -> str:
 # Parameters that appear in at least one model, in the order they should appear
 # as columns.  Any name not listed here is appended at the end in discovery order.
 
-def _all_param_names(runs: list[dict]) -> list[str]:
+def _all_param_names(runs: List[dict]) -> List[str]:
     """Return the union of all parameter names across runs in canonical order."""
-    seen: set[str] = set()
-    ordered: list[str] = []
+    seen: Set[str] = set()
+    ordered: List[str] = []
     for name in PARAM_COLUMN_ORDER:
         for r in runs:
             if name in r["param_names"] and name not in seen:
@@ -220,7 +219,7 @@ def _fmt_param_cell(pstat: dict) -> str:
 
 # ── Summary table ────────────────────────────────────────────────────────────
 
-def make_summary_table(runs: list[dict]) -> str:
+def make_summary_table(runs: List[dict]) -> str:
     """One wide row per run: model, dep class, logZ, ΔlogZ, best logL,
     then all parameters as median^{+err}_{-err} columns."""
     delta      = _delta_logz(runs)

@@ -19,13 +19,12 @@ Usage
       --n-worst 10 --plot
 """
 
-from __future__ import annotations
-
 import argparse
 import json
 import math
 import sys
 from pathlib import Path
+from typing import List, Tuple
 
 import numpy as np
 import torch
@@ -225,7 +224,7 @@ MODELS = [
 ]
 
 
-def discover_runs(dep_dir: Path, nodep_dir: Path) -> list[dict]:
+def discover_runs(dep_dir: Path, nodep_dir: Path) -> List[dict]:
     runs = []
     for model in MODELS:
         for d, label in [(dep_dir, "dep"), (nodep_dir, "nodep")]:
@@ -297,7 +296,7 @@ def _print_table(bd: dict, model: str, label: str, n_worst: int) -> None:
 # Optional scatter plot
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _make_plot(breakdowns: list[tuple[str, str, dict]], outdir: Path, fmt: str) -> None:
+def _make_plot(breakdowns: List[Tuple[str, str, dict]], outdir: Path, fmt: str) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt

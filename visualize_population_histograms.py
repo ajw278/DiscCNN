@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-from __future__ import annotations
-
 """Visualize saved 3D population histograms.
 
 Loads NPZ files created by `save_population_histograms_sobol_sweep.py` and displays:
@@ -14,6 +12,7 @@ Optionally overlays observed data for comparison.
 import argparse
 import json
 from pathlib import Path
+from typing import Dict, List, Optional, Tuple
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -36,7 +35,7 @@ def _hpd_levels_from_hist(P: np.ndarray, fracs: np.ndarray) -> np.ndarray:
         return np.array([], dtype=float)
     p_sorted = np.sort(p)[::-1]
     cdf = np.cumsum(p_sorted)
-    levels: list[float] = []
+    levels: List[float] = []
     for f in fracs:
         i = int(np.searchsorted(cdf, f))
         i = max(0, min(i, p_sorted.size - 1))
@@ -86,7 +85,7 @@ def compute_survival_fraction(age_dist: np.ndarray) -> np.ndarray:
     return 1.0 - (cdf / total)
 
 
-def compute_cumulative_mass_function(hist_2d: np.ndarray, mdot_edges: np.ndarray, mass_edges: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def compute_cumulative_mass_function(hist_2d: np.ndarray, mdot_edges: np.ndarray, mass_edges: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """Compute >M cumulative mass function from 2D histogram.
 
     Marginalizes over accretion rate and does a reverse cumsum in mass.
@@ -119,7 +118,7 @@ def plot_histograms(
     hist_5d: np.ndarray,
     meta: dict,
     obs_data=None,
-    contour_fracs: list[float] | None = None,
+    contour_fracs: Optional[List[float]] = None,
     title_suffix: str = "",
 ) -> plt.Figure:
     """Create 3-panel figure with 2D heatmap, cumulative mass, and age fractions.

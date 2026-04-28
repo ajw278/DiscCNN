@@ -32,12 +32,11 @@ Optional
   --fmt {png,pdf}   Output format (default: png)
 """
 
-from __future__ import annotations
-
 import argparse
 import json
 import math
 from pathlib import Path
+from typing import List, Tuple
 
 import numpy as np
 import matplotlib
@@ -93,7 +92,7 @@ def load_posterior(path: Path) -> dict:
 # ── KDE helpers ───────────────────────────────────────────────────────────────
 
 def _kde1d(samples: np.ndarray, lo: float, hi: float,
-           n_grid: int = 300, bw_frac: float = 0.35) -> tuple[np.ndarray, np.ndarray]:
+           n_grid: int = 300, bw_frac: float = 0.35) -> Tuple[np.ndarray, np.ndarray]:
     """1-D KDE on [lo, hi] with bandwidth proportional to IQR."""
     q25, q75 = np.percentile(samples, [25, 75])
     iqr = max(q75 - q25, 1e-10)
@@ -105,8 +104,8 @@ def _kde1d(samples: np.ndarray, lo: float, hi: float,
 
 
 def _kde2d(x: np.ndarray, y: np.ndarray,
-           xlim: tuple[float, float], ylim: tuple[float, float],
-           n_grid: int = 80, smooth: float = 1.2) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+           xlim: Tuple[float, float], ylim: Tuple[float, float],
+           n_grid: int = 80, smooth: float = 1.2) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """2-D histogram smoothed to approximate KDE density."""
     xe = np.linspace(xlim[0], xlim[1], n_grid + 1)
     ye = np.linspace(ylim[0], ylim[1], n_grid + 1)
@@ -117,7 +116,7 @@ def _kde2d(x: np.ndarray, y: np.ndarray,
     return xc, yc, H.T           # transpose so H[iy, ix]
 
 
-def _contour_levels(H: np.ndarray, fractions: tuple[float, ...]) -> list[float]:
+def _contour_levels(H: np.ndarray, fractions: Tuple[float, ...]) -> List[float]:
     """Return density thresholds enclosing the given probability fractions."""
     flat = np.sort(H.ravel())[::-1]
     cumsum = np.cumsum(flat)
@@ -145,8 +144,8 @@ def _param_label(name: str) -> str:
 
 
 def make_corner(
-    posteriors: list[dict],
-    labels:     list[str],
+    posteriors: List[dict],
+    labels:     List[str],
     smooth:     float = 0.35,
     n_contour:  int   = 2,
 ) -> plt.Figure:

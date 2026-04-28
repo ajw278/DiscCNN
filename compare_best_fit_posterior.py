@@ -24,12 +24,11 @@ Usage
   python compare_best_fit_posterior.py ... --n-sim 50000
 """
 
-from __future__ import annotations
-
 import argparse
 import json
 import math
 from pathlib import Path
+from typing import Dict, List, Tuple
 
 import matplotlib
 matplotlib.use("Agg")
@@ -60,7 +59,7 @@ from disc_analytic_models_revised import (
 
 from mpl_setup import *
 
-MODEL_TAGS: dict[str, str] = {
+MODEL_TAGS: Dict[str, str] = {
     "viscous":                       r"\texttt{VISC}",
     "mhd":                           r"\texttt{MHD}",
     "viscous_replenished":           r"\texttt{VISC\_REP}",
@@ -90,7 +89,7 @@ def run_direct(
     n_sim: int,
     log10_dtg: float,
     seed: int,
-) -> tuple[np.ndarray, np.ndarray, float]:
+) -> Tuple[np.ndarray, np.ndarray, float]:
     """Run the direct forward model and return dust-space 2D histogram.
 
     Returns
@@ -174,7 +173,7 @@ def surrogate_dust_histogram(
     sigma_dep: float,
     log10_dtg: float,
     smooth_sigma: float = 0.5,
-) -> tuple[np.ndarray, float]:
+) -> Tuple[np.ndarray, float]:
     """Return the surrogate prediction marginalised over the depletion kernel.
 
     The surrogate predicts p(log_mdot, log_mgas).  We convolve the gas mass

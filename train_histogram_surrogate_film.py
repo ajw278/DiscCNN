@@ -48,14 +48,12 @@ Inference
   hist_2d, lifetime_myr = predict(model, cfg, theta)
 """
 
-from __future__ import annotations
-
 import argparse
 import csv
 import json
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Tuple, Union
 
 import numpy as np
 import torch
@@ -79,7 +77,7 @@ class HistogramDataset(Dataset):
     exhaust RAM.  lifetime.npy is tiny and loaded fully.
     """
 
-    def __init__(self, npz_path: str | Path, spatial_downsample: int = 1) -> None:
+    def __init__(self, npz_path: Union[str, Path], spatial_downsample: int = 1) -> None:
         npz_path = Path(npz_path)
         data = np.load(npz_path, allow_pickle=True)
         meta = json.loads(str(data["meta"]))
@@ -603,9 +601,9 @@ def train(
 # ─────────────────────────────────────────────────────────────────────────────
 
 def load_surrogate(
-    checkpoint_path: str | Path,
+    checkpoint_path: Union[str, Path],
     device_str: str = "cpu",
-) -> tuple[ConvFiLMSurrogate, dict]:
+) -> Tuple[ConvFiLMSurrogate, dict]:
     """Load a saved ConvFiLMSurrogate for inference."""
     device = torch.device(device_str)
     ckpt   = torch.load(checkpoint_path, map_location=device, weights_only=False)
@@ -628,7 +626,7 @@ def predict(
     model:  ConvFiLMSurrogate,
     cfg:    dict,
     theta:  np.ndarray,
-) -> tuple[np.ndarray, float]:
+) -> Tuple[np.ndarray, float]:
     """Predict 2D histogram and mean lifetime for a parameter vector.
 
     Parameters

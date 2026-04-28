@@ -53,14 +53,13 @@ Usage
   wait
 """
 
-from __future__ import annotations
-
 import argparse
 import json
 import math
 import os
 import warnings
 from pathlib import Path
+from typing import Callable, List, Optional, Tuple, Union
 
 import numpy as np
 import torch
@@ -104,7 +103,7 @@ def kroupa_imf_median_mass(m_lo: float, m_hi: float) -> float:
         return ki * (b ** (1 - alpha) - a ** (1 - alpha)) / (1 - alpha)
 
     # Accumulate per-segment weights that overlap [m_lo, m_hi]
-    segs: list[tuple[float, float, float, float]] = []   # (a, b, alpha, ki)
+    segs: List[Tuple[float, float, float, float]] = []   # (a, b, alpha, ki)
     total = 0.0
     for i, (alpha, seg_lo, seg_hi) in enumerate(
         zip(alphas, breaks[:-1], breaks[1:])
@@ -175,15 +174,15 @@ def _lifetime_logpdf(
 
 
 def _constraint_from_netcdf(
-    nc_path: str | Path,
+    nc_path: Union[str, Path],
     *,
-    direct_var: str | None = None,
+    direct_var: Optional[str] = None,
     tau0_var: str = "tau0_Myr",
     log_tau0_var: str = "log_tau0",
-    alpha_var: str | None = "alpha_tau",
+    alpha_var: Optional[str] = "alpha_tau",
     m_eval_msun: float = 1.0,
     m0_msun: float = 1.0,
-) -> tuple[float, float, float]:
+) -> Tuple[float, float, float]:
     """Read a PyMC/ArviZ NetCDF trace and return (ln_mu, ln_sigma_lo, ln_sigma_hi).
 
     The trace is expected to contain a power-law lifetime model
@@ -201,7 +200,7 @@ def _constraint_from_netcdf(
     import arviz as az
     idata = az.from_netcdf(str(nc_path))
 
-    def _get(name: str) -> np.ndarray | None:
+    def _get(name: str) -> Optional[np.ndarray]:
         if "posterior" not in idata.groups() or name not in idata.posterior:
             return None
         return np.asarray(idata.posterior[name].values, float).reshape(-1)
@@ -242,7 +241,7 @@ def _constraint_from_netcdf(
 
 
 def _make_constraint(tau16: float, tau50: float, tau84: float
-                     ) -> tuple[float, float, float]:
+                     ) -> Tuple[float, float, float]:
     ln_mu       = math.log(tau50)
     ln_sigma_lo = math.log(tau50 / tau16)
     ln_sigma_hi = math.log(tau84 / tau50)
@@ -276,7 +275,7 @@ def build_loglike(
     smooth_sigma:       float = 0.5,
     mdot_floor:         float = -12.0,
     no_depletion:       bool  = False,
-) -> callable:
+) -> Callable:
     """Return a log-likelihood function  loglike(theta_internal) -> float.
 
     When no_depletion=False (default), theta_internal has length
@@ -494,7 +493,7 @@ def build_loglike(
 # ─────────────────────────────────────────────────────────────────────────────
 
 def run_dynesty(
-    loglike:     callable,
+    loglike:     Callable,
     lo_int:      np.ndarray,
     hi_int:      np.ndarray,
     n_params:    int,
@@ -533,7 +532,7 @@ def run_dynesty(
 
 
 def run_multinest(
-    loglike:     callable,
+    loglike:     Callable,
     lo_int:      np.ndarray,
     hi_int:      np.ndarray,
     n_params:    int,
@@ -621,7 +620,7 @@ def run_multinest(
 def save_results(
     out_dir:     Path,
     results,             # dynesty Results object or dict from multinest wrapper
-    param_names: list[str],
+    param_names: List[str],
     lo_int:      np.ndarray,
     hi_int:      np.ndarray,
     from_dynesty: bool = True,
@@ -715,8 +714,8 @@ def save_results(
 # Bounds loading
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _load_bounds_from_npz(model_name: str, hint_dirs: list[Path]
-                           ) -> tuple[np.ndarray, np.ndarray, list[str]] | None:
+def _load_bounds_from_npz(model_name: str, hint_dirs: List[Path]
+                           ) -> Optional[Tuple[np.ndarray, np.ndarray, List[str]]]:
     """Search for the training NPZ for this exact model and return bounds."""
     for d in hint_dirs:
         if not d.is_dir():

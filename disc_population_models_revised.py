@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Population synthesis helpers for analytic disc models.
 
 This module wraps the single-disc analytic solutions from
@@ -18,7 +16,7 @@ future fitting overhaul.
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Optional, Union
 
 import numpy as np
 
@@ -49,16 +47,9 @@ if NUMBA_AVAILABLE:
         _pop_mhd_drain_jit,
     )
 
-ModelName = Literal[
-    "viscous",
-    "mhd",
-    "viscous_replenished",
-    "mhd_replenished",
-    "viscous_replenished_accreting",
-    "mhd_replenished_accreting",
-    "viscous_bursting",
-    "mhd_bursting",
-]
+ModelName = str  # one of: "viscous", "mhd", "viscous_replenished", "mhd_replenished",
+                 # "viscous_replenished_accreting", "mhd_replenished_accreting",
+                 # "viscous_bursting", "mhd_bursting"
 
 MEARTH_CGS = 5.9722e27
 MSUN_CGS = 1.98847e33
@@ -133,8 +124,8 @@ class PopulationResult:
 
     def survivor_mask(
         self,
-        mdust_min_msun: float | None = None,
-        mdot_floor_msun_per_yr: float | None = None,
+        mdust_min_msun: Optional[float] = None,
+        mdot_floor_msun_per_yr: Optional[float] = None,
     ) -> np.ndarray:
         mask = np.isfinite(self.gas_mass_msun) & (self.gas_mass_msun > 0.0)
         if mdust_min_msun is not None:
@@ -151,7 +142,7 @@ class PopulationSimulator:
         self.hyper = hyper
         self.rng = np.random.default_rng(int(hyper.seed))
 
-    def draw_ages(self, ages_myr: np.ndarray | None = None) -> np.ndarray:
+    def draw_ages(self, ages_myr: Optional[np.ndarray] = None) -> np.ndarray:
         if ages_myr is not None:
             arr = np.asarray(ages_myr, dtype=float)
             if arr.shape != (self.hyper.n_objects,):
@@ -188,12 +179,12 @@ class PopulationSimulator:
         self,
         model: ModelName,
         *,
-        ages_myr: np.ndarray | None = None,
-        viscous_template: ViscousParams | None = None,
-        mhd_template: MHDParams | None = None,
-        replenishment: ReplenishmentParams | None = None,
-        viscous_burst: ViscousBurstParams | None = None,
-        mhd_burst: MHDBurstParams | None = None,
+        ages_myr: Optional[np.ndarray] = None,
+        viscous_template: Optional[ViscousParams] = None,
+        mhd_template: Optional[MHDParams] = None,
+        replenishment: Optional[ReplenishmentParams] = None,
+        viscous_burst: Optional[ViscousBurstParams] = None,
+        mhd_burst: Optional[MHDBurstParams] = None,
     ) -> PopulationResult:
         ages = self.draw_ages(ages_myr)
         m0 = self.draw_initial_gas_masses()

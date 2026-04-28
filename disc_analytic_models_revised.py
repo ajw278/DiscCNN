@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Analytic disc-evolution building blocks.
 
 This module provides clean, self-contained analytic solutions for eight
@@ -38,7 +36,7 @@ solutions can disperse in finite time.
 """
 
 from dataclasses import dataclass
-from typing import Iterable
+from typing import Iterable, List, Optional, Tuple, Union
 
 import numpy as np
 
@@ -173,9 +171,9 @@ class Snapshot:
     mdot_wind_external_msun_per_yr: float
     had_replenishment: bool = False
     n_replenishments: int = 0
-    time_since_last_replenishment_myr: float | None = None
-    burst_reservoir_msun: float | None = None
-    burst_boost: float | None = None
+    time_since_last_replenishment_myr: Optional[float] = None
+    burst_reservoir_msun: Optional[float] = None
+    burst_boost: Optional[float] = None
 
 
 # -----------------------------------------------------------------------------
@@ -183,7 +181,7 @@ class Snapshot:
 # -----------------------------------------------------------------------------
 
 
-def _as_float_array(x: np.ndarray | Iterable[float] | float) -> np.ndarray:
+def _as_float_array(x: Union[np.ndarray, Iterable[float], float]) -> np.ndarray:
     return np.asarray(x, dtype=float)
 
 
@@ -208,9 +206,9 @@ def draw_smooth_depletion_tail(scale_dex: float, size: int, rng: np.random.Gener
 
 
 def gas_to_apparent_dust_mass(
-    gas_mass_msun: np.ndarray | float,
+    gas_mass_msun: Union[np.ndarray, float],
     dust_to_gas_ratio: float = 1.0 / 100.0,
-    depletion_factor: np.ndarray | float = 1.0,
+    depletion_factor: Union[np.ndarray, float] = 1.0,
 ) -> np.ndarray:
     """Convert true gas mass to an apparent dust mass used for comparison."""
     gas = _as_float_array(gas_mass_msun)
@@ -330,7 +328,7 @@ def mhd_sigma_dependent_mass(m0_msun: float, dt_myr: float, params: MHDParams) -
     return max(float(m0_msun), 0.0) * y ** (1.0 / omega)
 
 
-def mhd_interval_rates(m_msun: float, dt_myr: float, params: MHDParams) -> tuple[float, float, float]:
+def mhd_interval_rates(m_msun: float, dt_myr: float, params: MHDParams) -> Tuple[float, float, float]:
     """Return (stellar accretion, intrinsic wind, external wind) in Msun/yr."""
     m = max(float(m_msun), 0.0)
     tacc = float(params.t_acc_myr)
@@ -379,7 +377,7 @@ def sample_nhpp_event_times(age_myr: float, params: ReplenishmentParams, rng: np
     if lam_t <= 0.0:
         return np.empty(0, dtype=float)
 
-    out: list[float] = []
+    out: List[float] = []
     lam = 0.0
     while True:
         lam += -np.log(max(rng.random(), EPS))
@@ -576,7 +574,7 @@ def snapshot_mhd_replenished(
     t_prev = 0.0
     tacc0 = float(mhd.t_acc_myr)
 
-    def _advance(mass0: float, boost0: float, dt_seg: float) -> tuple[float, float]:
+    def _advance(mass0: float, boost0: float, dt_seg: float) -> Tuple[float, float]:
         if dt_seg <= 0.0:
             return mass0, boost0
         exp_term = np.exp(-dt_seg / tau_b)
@@ -727,7 +725,7 @@ def snapshot_mhd_bursting(
     t_prev = 0.0
     tacc0 = float(mhd.t_acc_myr)
 
-    def _advance(mass0: float, boost0: float, dt_seg: float) -> tuple[float, float]:
+    def _advance(mass0: float, boost0: float, dt_seg: float) -> Tuple[float, float]:
         if dt_seg <= 0.0:
             return mass0, boost0
         exp_term = np.exp(-dt_seg / tau_b)

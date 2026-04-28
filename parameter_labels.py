@@ -35,7 +35,7 @@ in their internal name.  This covers:
     sigma_dust_depletion_dex  (linear, in dex)
 """
 
-from __future__ import annotations
+from typing import Dict, List, Tuple
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Full-form labels  (latex_math_string, unit_string)
@@ -43,7 +43,7 @@ from __future__ import annotations
 # unit_string:       appended after "="; empty if dimensionless
 # ─────────────────────────────────────────────────────────────────────────────
 
-PARAM_LATEX: dict[str, tuple[str, str]] = {
+PARAM_LATEX: Dict[str, Tuple[str, str]] = {
 
     # ── Common to all models ──────────────────────────────────────────────────
     "log10_median_mgas0": (
@@ -112,7 +112,7 @@ PARAM_LATEX: dict[str, tuple[str, str]] = {
 # Short-form labels  (for corner plots, table column headers, inline text)
 # ─────────────────────────────────────────────────────────────────────────────
 
-PARAM_LATEX_SHORT: dict[str, str] = {
+PARAM_LATEX_SHORT: Dict[str, str] = {
     "log10_median_mgas0":               r"$\log_{10}\tilde{M}_{\rm gas,0}$",
     "sigma_mgas0_dex":                  r"$\sigma_{M_{\rm gas,0}}$",
     "log10_median_timescale_myr":       r"$\log_{10}\tilde{t}_\nu$",
@@ -136,7 +136,7 @@ PARAM_LATEX_SHORT: dict[str, str] = {
 # Model display names
 # ─────────────────────────────────────────────────────────────────────────────
 
-MODEL_DISPLAY: dict[str, str] = {
+MODEL_DISPLAY: Dict[str, str] = {
     "viscous":                       "Viscous",
     "mhd":                           "MHD wind",
     "viscous_replenished":           "Viscous + replenishment",
@@ -148,10 +148,10 @@ MODEL_DISPLAY: dict[str, str] = {
 }
 
 # Canonical order for columns / legend entries
-MODEL_ORDER: list[str] = list(MODEL_DISPLAY.keys())
+MODEL_ORDER: List[str] = list(MODEL_DISPLAY.keys())
 
 # Canonical parameter column order (for summary tables)
-PARAM_COLUMN_ORDER: list[str] = [
+PARAM_COLUMN_ORDER: List[str] = [
     "log10_median_mgas0",
     "sigma_mgas0_dex",
     "log10_median_timescale_myr",

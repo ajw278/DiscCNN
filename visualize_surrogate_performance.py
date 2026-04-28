@@ -22,11 +22,10 @@ Usage
       --val-frac 0.10 --test-frac 0.10 --seed 42 --n-examples 4
 """
 
-from __future__ import annotations
-
 import argparse
 import csv
 from pathlib import Path
+from typing import Dict, List, Optional, Tuple
 from mpl_setup import *
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
@@ -49,8 +48,8 @@ from parameter_labels import format_param, param_label
 # Helpers
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _load_training_log(log_path: Path) -> dict[str, np.ndarray]:
-    rows: list[dict] = []
+def _load_training_log(log_path: Path) -> Dict[str, np.ndarray]:
+    rows: List[Dict] = []
     with open(log_path, newline="") as f:
         for row in csv.DictReader(f):
             rows.append({k: float(v) for k, v in row.items()})
@@ -64,7 +63,7 @@ def _get_test_indices(
     val_frac:  float,
     test_frac: float,
     seed:      int,
-) -> list[int]:
+) -> List[int]:
     n        = len(dataset)
     n_test   = max(1, int(n * test_frac))
     n_val    = max(1, int(n * val_frac))
@@ -79,11 +78,11 @@ def _get_test_indices(
 def _evaluate_test_set(
     model:        torch.nn.Module,
     dataset:      HistogramDataset,
-    test_indices: list[int],
-    cfg:          dict,
+    test_indices: List[int],
+    cfg:          Dict,
     device:       torch.device,
     eps:          float = 1e-10,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Evaluate model on all test points.
 
     Returns
@@ -96,9 +95,9 @@ def _evaluate_test_set(
     X_mean  = torch.tensor(cfg["X_mean"], dtype=torch.float32, device=device)
     X_std   = torch.tensor(cfg["X_std"],  dtype=torch.float32, device=device)
 
-    kls:            list[float] = []
-    true_lifetimes: list[float] = []
-    pred_lifetimes: list[float] = []
+    kls:            List[float] = []
+    true_lifetimes: List[float] = []
+    pred_lifetimes: List[float] = []
 
     model.eval()
     with torch.no_grad():
@@ -127,7 +126,7 @@ def _dist_summary(
     p_2d:        np.ndarray,
     mdot_cent:   np.ndarray,
     mass_cent:   np.ndarray,
-) -> dict[str, float]:
+) -> Dict[str, float]:
     """Summary statistics from a normalised 2D probability array.
 
     Returns median and 16th/84th percentiles of the marginal mdot and mass
@@ -163,7 +162,7 @@ def _dist_summary(
 # Figure 1 — Training curves
 # ─────────────────────────────────────────────────────────────────────────────
 
-def plot_training_curves(log: dict[str, np.ndarray], out_path: Path) -> None:
+def plot_training_curves(log: Dict[str, np.ndarray], out_path: Path) -> None:
     epochs  = log["epoch"].astype(int)
     has_lt  = "val_lt_mae_myr" in log
     ncols   = 4 if has_lt else 3
@@ -265,8 +264,8 @@ def plot_test_overview(
 def plot_example_comparisons(
     model:           torch.nn.Module,
     dataset:         HistogramDataset,
-    example_indices: list[int],
-    cfg:             dict,
+    example_indices: List[int],
+    cfg:             Dict,
     device:          torch.device,
     out_path:        Path,
 ) -> None:

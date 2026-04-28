@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-from __future__ import annotations
-
 """Prepare a reference-format observational NPZ from the survey Excel workbook.
 
 By default this writes an NPZ that matches the compact reference layout used in
@@ -57,6 +55,7 @@ import re
 import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import Dict, List, Tuple
 
 import numpy as np
 
@@ -82,11 +81,11 @@ def _col_ref_to_index(cell_ref: str) -> int:
 
 
 
-def _load_shared_strings(zf: zipfile.ZipFile) -> list[str]:
+def _load_shared_strings(zf: zipfile.ZipFile) -> List[str]:
     if "xl/sharedStrings.xml" not in zf.namelist():
         return []
     root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
-    out: list[str] = []
+    out: List[str] = []
     for si in root:
         text = "".join(node.text or "" for node in si.iter(f"{{{NS_MAIN}}}t"))
         out.append(text)
@@ -114,7 +113,7 @@ def _sheet_target(zf: zipfile.ZipFile, sheet_name: str) -> str:
 
 
 
-def read_xlsx_sheet(path: Path, sheet_name: str) -> list[dict[str, str]]:
+def read_xlsx_sheet(path: Path, sheet_name: str) -> List[Dict[str, str]]:
     with zipfile.ZipFile(path) as zf:
         strings = _load_shared_strings(zf)
         target = _sheet_target(zf, sheet_name)
@@ -123,10 +122,10 @@ def read_xlsx_sheet(path: Path, sheet_name: str) -> list[dict[str, str]]:
         if sheet_data is None:
             raise ValueError(f"No sheetData found in sheet {sheet_name!r}")
 
-        rows_sparse: list[dict[int, str]] = []
+        rows_sparse: List[Dict[int, str]] = []
         max_col = -1
         for row in sheet_data:
-            vals: dict[int, str] = {}
+            vals: Dict[int, str] = {}
             for cell in row:
                 ref = cell.attrib.get("r", "")
                 idx = _col_ref_to_index(ref)
@@ -203,7 +202,7 @@ def _classify_detection_and_limits(
     mdust_mearth: float,
     e_mdust_mearth: float,
     snr_threshold: float,
-) -> tuple[int, float, float, float]:
+) -> Tuple[int, float, float, float]:
     """Return det flag plus flux/mdust values to store.
 
     Returns
@@ -277,7 +276,7 @@ def _classify_detection_and_limits(
 
 
 def build_reference_payload(
-    rows: list[dict[str, str]],
+    rows: List[Dict[str, str]],
     *,
     mstar_min: float,
     mstar_max: float,
@@ -286,15 +285,15 @@ def build_reference_payload(
     source_file: str,
     source_col_macc: str,
     snr_threshold: float,
-) -> dict[str, np.ndarray]:
-    names: list[str] = []
-    mstar_msun: list[float] = []
-    flux140_mjy: list[float] = []
-    mdust_mearth: list[float] = []
-    mdust_mearth_err: list[float] = []
-    detected: list[int] = []
-    log_macc_msun_per_yr: list[float] = []
-    log_macc_err: list[float] = []
+) -> Dict[str, np.ndarray]:
+    names: List[str] = []
+    mstar_msun: List[float] = []
+    flux140_mjy: List[float] = []
+    mdust_mearth: List[float] = []
+    mdust_mearth_err: List[float] = []
+    detected: List[int] = []
+    log_macc_msun_per_yr: List[float] = []
+    log_macc_err: List[float] = []
 
     for row in rows:
         dist = _safe_float(row.get("distance"))
