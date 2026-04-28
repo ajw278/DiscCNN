@@ -50,6 +50,14 @@ try:
 except ImportError:  # pragma: no cover
     tqdm = None
 
+
+def _unlink_if_exists(p):
+    # Path.unlink(missing_ok=True) is Python 3.8+; use try/except for 3.6
+    try:
+        p.unlink()
+    except OSError:
+        pass
+
 from disc_analytic_models_revised import (
     MHDBurstParams,
     MHDParams,
@@ -475,7 +483,7 @@ def _save_checkpoint(
         np.savez_compressed(tmp, meta=np.array(meta_json), X=X, theta=theta)
         tmp.replace(ckpt_path)
     except Exception:
-        tmp.unlink(missing_ok=True)
+        _unlink_if_exists(tmp)
         raise
 
 
@@ -744,9 +752,9 @@ def main() -> None:
                             theta=theta_final)
         tmp.replace(meta_npz)
 
-        counts_2d_bin.unlink(missing_ok=True)
-        lifetime_bin.unlink(missing_ok=True)
-        ckpt_path.unlink(missing_ok=True)
+        _unlink_if_exists(counts_2d_bin)
+        _unlink_if_exists(lifetime_bin)
+        _unlink_if_exists(ckpt_path)
 
         print(f"[done] {n_final} points")
         print(f"[done] counts_2d  → {counts_2d_npy.name}  "
