@@ -32,7 +32,18 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
-from scipy.stats import qmc
+
+try:
+    from scipy.stats import qmc as _qmc
+    _QMC_BACKEND = "scipy"
+except ImportError:
+    _qmc = None
+    try:
+        import sobol_seq as _sobol_seq
+        _QMC_BACKEND = "sobol_seq"
+    except ImportError:
+        _sobol_seq = None
+        _QMC_BACKEND = "numpy"
 
 try:
     from tqdm import tqdm
@@ -588,9 +599,27 @@ def main() -> None:
         lifetime_bin  = tmp_base.with_name(tmp_base.stem + "_lifetime.f32bin")
 
     # ── Generate Sobol grid ───────────────────────────────────────────────
-    sampler = qmc.Sobol(d, scramble=True, seed=args.seed + 1)
-    u = sampler.random(desired_n_sobol)
-    X = qmc.scale(u, lo_int, hi_int)
+    if _QMC_BACKEND == "scipy":
+        sampler = _qmc.Sobol(d, scramble=True, seed=args.seed + 1)
+        u = sampler.random(desired_n_sobol)
+        X = _qmc.scale(u, lo_int, hi_int)
+    elif _QMC_BACKEND == "sobol_seq":
+        # sobol_seq does not support scrambling; shuffle rows for randomisation
+        u = _sobol_seq.i4_sobol_generate(d, desired_n_sobol)
+        rng_shuf = np.random.RandomState(args.seed + 1)
+        rng_shuf.shuffle(u)
+        lo = np.asarray(lo_int, dtype=float)
+        hi = np.asarray(hi_int, dtype=float)
+        X = lo + u * (hi - lo)
+    else:
+        # Last-resort fallback: plain uniform random (loses quasi-random properties)
+        print("[WARN] Neither scipy.stats.qmc nor sobol_seq available; "
+              "falling back to uniform random sampling.")
+        rng_fb = np.random.RandomState(args.seed + 1)
+        lo = np.asarray(lo_int, dtype=float)
+        hi = np.asarray(hi_int, dtype=float)
+        u = rng_fb.uniform(size=(desired_n_sobol, d))
+        X = lo + u * (hi - lo)
 
     # ── Short-circuit: final outputs already exist and are complete ───────
     if cache_path is not None and not args.refresh_cache:
